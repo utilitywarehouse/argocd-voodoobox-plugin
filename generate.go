@@ -69,13 +69,20 @@ func ensureBuild(ctx context.Context, cwd string, auth gitAuth, app applicationI
 		return nil, fmt.Errorf("unable to look for SSH protocol err:%s", err)
 	}
 
+	// Run with a HOME outside the application folder so a .gitconfig committed
+	// in the repo cannot become git's global config.
+	homeDir, err := os.MkdirTemp("", "argocd-voodoobox-home-")
+	if err != nil {
+		return nil, fmt.Errorf("unable to create temp home dir err:%s", err)
+	}
+	defer os.RemoveAll(homeDir)
+
 	// setup env for Kustomize command
 	env := []string{
-		// Set HOME to cwd, this means that SSH should not pick up any
-		// local SSH keys and use them for cloning
-		// HOME is also used to setup git config in current dir
-		fmt.Sprintf("HOME=%s", cwd),
+		fmt.Sprintf("HOME=%s", homeDir),
 		fmt.Sprintf("PATH=%s", os.Getenv("PATH")),
+		// Remote bases only need https and ssh; block file and ext transports.
+		"GIT_ALLOW_PROTOCOL=https:ssh",
 	}
 
 	tokenFile := auth.tokenFile

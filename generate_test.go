@@ -126,6 +126,56 @@ data:
 	})
 }
 
+func Test_ensureBuild_ignoresRepoGitconfig(t *testing.T) {
+	cwd := t.TempDir()
+	kustomization := `resources:
+  - https://github.com/utilitywarehouse/public-repo//manifests?ref=main
+`
+	if err := os.WriteFile(filepath.Join(cwd, "kustomization.yaml"), []byte(kustomization), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitconfig := "[user]\n\tname = app-repo\n"
+	if err := os.WriteFile(filepath.Join(cwd, ".gitconfig"), []byte(gitconfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Print the environment and the contents of HOME so the test can check
+	// that git's global config cannot come from the application folder.
+	binDir := t.TempDir()
+	script := "#!/bin/sh\nenv\nls -A \"$HOME\"\n"
+	if err := os.WriteFile(filepath.Join(binDir, "kustomize"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	got, err := ensureBuild(context.Background(), cwd, gitAuth{}, applicationInfo{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var home string
+	for _, line := range strings.Split(string(got), "\n") {
+		if strings.HasPrefix(line, "HOME=") {
+			home = strings.TrimPrefix(line, "HOME=")
+		}
+	}
+	if home == "" {
+		t.Fatalf("kustomize environment missing HOME:\n%s", got)
+	}
+	if home == cwd {
+		t.Errorf("HOME is the application folder (%s):\n%s", cwd, got)
+	}
+	if strings.Contains(string(got), ".gitconfig") {
+		t.Errorf("HOME contains the committed .gitconfig:\n%s", got)
+	}
+	if !strings.Contains(string(got), "GIT_ALLOW_PROTOCOL=https:ssh") {
+		t.Errorf("kustomize environment missing GIT_ALLOW_PROTOCOL:\n%s", got)
+	}
+	if _, err := os.Stat(home); !os.IsNotExist(err) {
+		t.Errorf("temp HOME %s was not removed after build: %v", home, err)
+	}
+}
+
 func Test_ensureBuild_httpsBaseGetsToken(t *testing.T) {
 	cwd := t.TempDir()
 	kustomization := `resources:
