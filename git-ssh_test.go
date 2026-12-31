@@ -545,7 +545,7 @@ func Test_setupGitSSH(t *testing.T) {
 	}
 	home := t.TempDir()
 	sshDir := filepath.Join(home, ".ssh")
-	wnatEnv := "GIT_SSH_COMMAND=ssh -q -F " + filepath.Join(sshDir, "config") + " -o UserKnownHostsFile=path/to/global/known_hosts"
+	wnatEnv := "GIT_SSH_COMMAND=ssh -q -F " + filepath.Join(sshDir, "config") + " -o UserKnownHostsFile=path/to/global/known_hosts -o StrictHostKeyChecking=yes"
 	env, err := setupGitSSH(context.Background(), withRemoteBaseTestDir, home, "path/to/global/key", "path/to/global/known_hosts", withOutSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -578,7 +578,7 @@ func Test_setupGitSSH(t *testing.T) {
 		},
 	}
 
-	wnatEnv = "GIT_SSH_COMMAND=ssh -q -F " + filepath.Join(sshDir, "config") + " -o UserKnownHostsFile=path/to/global/known_hosts -o UserKnownHostsFile=" + filepath.Join(sshDir, "known_hosts")
+	wnatEnv = "GIT_SSH_COMMAND=ssh -q -F " + filepath.Join(sshDir, "config") + " -o UserKnownHostsFile=path/to/global/known_hosts -o UserKnownHostsFile=" + filepath.Join(sshDir, "known_hosts") + " -o StrictHostKeyChecking=yes"
 	env, err = setupGitSSH(context.Background(), withRemoteBaseTestDir, home, "path/to/global/key", "path/to/global/known_hosts", app)
 	if err != nil {
 		t.Fatal(err)

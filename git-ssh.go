@@ -93,11 +93,11 @@ func setupGitSSH(ctx context.Context, cwd, homeDir, globalKeyPath, globalKnownHo
 
 	switch {
 	case globalKnownHostFile != "" && userKnownHostFile != "":
-		knownHostsFragment = `-o UserKnownHostsFile=` + globalKnownHostFile + ` -o UserKnownHostsFile=` + userKnownHostFile
+		knownHostsFragment = `-o UserKnownHostsFile=` + globalKnownHostFile + ` -o UserKnownHostsFile=` + userKnownHostFile + ` -o StrictHostKeyChecking=yes`
 	case globalKnownHostFile != "":
-		knownHostsFragment = `-o UserKnownHostsFile=` + globalKnownHostFile
+		knownHostsFragment = `-o UserKnownHostsFile=` + globalKnownHostFile + ` -o StrictHostKeyChecking=yes`
 	case userKnownHostFile != "":
-		knownHostsFragment = `-o UserKnownHostsFile=` + userKnownHostFile
+		knownHostsFragment = `-o UserKnownHostsFile=` + userKnownHostFile + ` -o StrictHostKeyChecking=yes`
 	}
 
 	return fmt.Sprintf(`GIT_SSH_COMMAND=ssh -q -F %s %s`, sshConfigFilename, knownHostsFragment), nil
