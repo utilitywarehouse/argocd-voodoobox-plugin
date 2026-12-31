@@ -148,31 +148,32 @@ func Test_ensureBuild_ignoresRepoGitconfig(t *testing.T) {
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	got, err := ensureBuild(context.Background(), cwd, gitAuth{}, applicationInfo{})
+	home := t.TempDir()
+	got, err := ensureBuild(context.Background(), cwd, home, gitAuth{}, applicationInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	var home string
+	var gotHome string
 	for _, line := range strings.Split(string(got), "\n") {
 		if strings.HasPrefix(line, "HOME=") {
-			home = strings.TrimPrefix(line, "HOME=")
+			gotHome = strings.TrimPrefix(line, "HOME=")
 		}
 	}
-	if home == "" {
+	if gotHome == "" {
 		t.Fatalf("kustomize environment missing HOME:\n%s", got)
 	}
-	if home == cwd {
+	if gotHome == cwd {
 		t.Errorf("HOME is the application folder (%s):\n%s", cwd, got)
+	}
+	if gotHome != home {
+		t.Errorf("HOME is %s, want temp home %s", gotHome, home)
 	}
 	if strings.Contains(string(got), ".gitconfig") {
 		t.Errorf("HOME contains the committed .gitconfig:\n%s", got)
 	}
 	if !strings.Contains(string(got), "GIT_ALLOW_PROTOCOL=https:ssh") {
 		t.Errorf("kustomize environment missing GIT_ALLOW_PROTOCOL:\n%s", got)
-	}
-	if _, err := os.Stat(home); !os.IsNotExist(err) {
-		t.Errorf("temp HOME %s was not removed after build: %v", home, err)
 	}
 }
 
@@ -198,7 +199,7 @@ func Test_ensureBuild_httpsBaseGetsToken(t *testing.T) {
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	got, err := ensureBuild(context.Background(), cwd, gitAuth{tokenFile: tokenFile}, applicationInfo{})
+	got, err := ensureBuild(context.Background(), cwd, t.TempDir(), gitAuth{tokenFile: tokenFile}, applicationInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}

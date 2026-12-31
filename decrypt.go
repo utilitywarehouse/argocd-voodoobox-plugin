@@ -26,7 +26,7 @@ var (
 	errEncryptedFileFound = errors.New("encrypted file found")
 )
 
-func ensureDecryption(ctx context.Context, cwd string, app applicationInfo) error {
+func ensureDecryption(ctx context.Context, cwd, homeDir string, app applicationInfo) error {
 	keyringData, identityData, err := secretData(ctx, app.destinationNamespace, app.keyringSecret)
 	if err != nil {
 		if errors.Is(err, errNotFound) {
@@ -40,8 +40,8 @@ func ensureDecryption(ctx context.Context, cwd string, app applicationInfo) erro
 
 	// create Strongbox keyRing file
 	if keyringData != nil {
-		keyRingPath := filepath.Join(cwd, strongboxKeyringFilename)
-		if err := os.WriteFile(keyRingPath, keyringData, 0644); err != nil {
+		keyRingPath := filepath.Join(homeDir, strongboxKeyringFilename)
+		if err := os.WriteFile(keyRingPath, keyringData, 0600); err != nil {
 			return err
 		}
 
@@ -51,8 +51,8 @@ func ensureDecryption(ctx context.Context, cwd string, app applicationInfo) erro
 	}
 
 	if identityData != nil {
-		identityPath := filepath.Join(cwd, strongboxIdentityFilename)
-		if err := os.WriteFile(identityPath, identityData, 0644); err != nil {
+		identityPath := filepath.Join(homeDir, strongboxIdentityFilename)
+		if err := os.WriteFile(identityPath, identityData, 0600); err != nil {
 			return err
 		}
 		if err := strongboxAgeRecursiveDecrypt(ctx, cwd, identityData); err != nil {

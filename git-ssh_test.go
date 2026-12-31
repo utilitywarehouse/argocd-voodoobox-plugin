@@ -543,21 +543,23 @@ func Test_setupGitSSH(t *testing.T) {
 		name:                 "app-foo",
 		destinationNamespace: "foo-bar",
 	}
-	wnatEnv := "GIT_SSH_COMMAND=ssh -q -F testData/app-with-remote-base-test1/.ssh/config -o UserKnownHostsFile=path/to/global/known_hosts"
-	env, err := setupGitSSH(context.Background(), withRemoteBaseTestDir, "path/to/global/key", "path/to/global/known_hosts", withOutSecret)
+	home := t.TempDir()
+	sshDir := filepath.Join(home, ".ssh")
+	wnatEnv := "GIT_SSH_COMMAND=ssh -q -F " + filepath.Join(sshDir, "config") + " -o UserKnownHostsFile=path/to/global/known_hosts"
+	env, err := setupGitSSH(context.Background(), withRemoteBaseTestDir, home, "path/to/global/key", "path/to/global/known_hosts", withOutSecret)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if diff := cmp.Diff(wnatEnv, env); diff != "" {
 		t.Errorf("setupGitSSH()  mismatch (-want +got):\n%s", diff)
 	}
-	// Application should contain following folders and files....
+	// Temp home should contain the ssh folder and files....
 	expectedFiles := []string{
-		".ssh",
-		".ssh/config",
+		"",
+		"config",
 	}
 	for _, name := range expectedFiles {
-		p := filepath.Join(withRemoteBaseTestDir, name)
+		p := filepath.Join(sshDir, name)
 		_, err = os.Stat(p)
 		if err != nil {
 			t.Errorf("%s is missing, err:%s", p, err)
@@ -565,7 +567,7 @@ func Test_setupGitSSH(t *testing.T) {
 	}
 
 	// clear .ssh folder for next test
-	os.RemoveAll(filepath.Join(withRemoteBaseTestDir, ".ssh"))
+	os.RemoveAll(sshDir)
 
 	// TEST2 with user provided secret with ssh keys
 	app := applicationInfo{
@@ -576,8 +578,8 @@ func Test_setupGitSSH(t *testing.T) {
 		},
 	}
 
-	wnatEnv = "GIT_SSH_COMMAND=ssh -q -F testData/app-with-remote-base-test1/.ssh/config -o UserKnownHostsFile=path/to/global/known_hosts -o UserKnownHostsFile=testData/app-with-remote-base-test1/.ssh/known_hosts"
-	env, err = setupGitSSH(context.Background(), withRemoteBaseTestDir, "path/to/global/key", "path/to/global/known_hosts", app)
+	wnatEnv = "GIT_SSH_COMMAND=ssh -q -F " + filepath.Join(sshDir, "config") + " -o UserKnownHostsFile=path/to/global/known_hosts -o UserKnownHostsFile=" + filepath.Join(sshDir, "known_hosts")
+	env, err = setupGitSSH(context.Background(), withRemoteBaseTestDir, home, "path/to/global/key", "path/to/global/known_hosts", app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -587,16 +589,16 @@ func Test_setupGitSSH(t *testing.T) {
 
 	// Application should contain following folders and files....
 	expectedFiles = []string{
-		".ssh",
-		".ssh/config",
-		".ssh/key_a",
-		".ssh/sshKeyB",
-		".ssh/key_c",
-		".ssh/keyD",
-		".ssh/keyE",
+		"",
+		"config",
+		"key_a",
+		"sshKeyB",
+		"key_c",
+		"keyD",
+		"keyE",
 	}
 	for _, name := range expectedFiles {
-		p := filepath.Join(withRemoteBaseTestDir, name)
+		p := filepath.Join(sshDir, name)
 		_, err = os.Stat(p)
 		if err != nil {
 			t.Errorf("%s is missing, err:%s", p, err)

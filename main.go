@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/hashicorp/go-hclog"
@@ -191,23 +190,26 @@ func main() {
 						name:      c.String("app-strongbox-secret-name"),
 						namespace: c.String("app-strongbox-secret-namespace"),
 					}
-					if err := ensureDecryption(c.Context, cwd, app); err != nil {
+
+					// Keep decrypted key material and SSH keys outside the
+					// application folder so kustomize cannot read them.
+					homeDir, err := os.MkdirTemp("", "argocd-voodoobox-home-")
+					if err != nil {
+						return fmt.Errorf("unable to create temp home dir err:%s", err)
+					}
+					defer os.RemoveAll(homeDir)
+
+					if err := ensureDecryption(c.Context, cwd, homeDir, app); err != nil {
 						return fmt.Errorf("decryption error: duration:%s error:%w", time.Since(start), err)
 					}
 					decryptTime := time.Since(start)
 					logger.Info("starting build", "decryption-duration", decryptTime)
 
-					manifests, err := ensureBuild(c.Context, cwd, auth, app)
+					manifests, err := ensureBuild(c.Context, cwd, homeDir, auth, app)
 					if err != nil {
 						return fmt.Errorf("build error: duration:%s error:%w", time.Since(start), err)
 					}
 					logger.Info("build done", "decryption-duration", decryptTime, "total-duration", time.Since(start))
-
-					// argocd creates a temp folder of plugin which gets deleted
-					// once plugin is existed still clean up secrets manually
-					// in case this behaviour changes
-					os.Remove(filepath.Join(cwd, strongboxKeyringFilename))
-					os.RemoveAll(filepath.Join(cwd, ".ssh"))
 
 					fmt.Printf("%s", manifests)
 					return nil
