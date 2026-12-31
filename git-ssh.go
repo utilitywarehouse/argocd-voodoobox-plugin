@@ -32,10 +32,10 @@ var (
 	reRepoURLWithSSH = regexp.MustCompile(`(?P<beginning>^\s*-\s*(?:ssh:\/\/)?)(?P<user>\w.+?@)?(?P<domain>\w.+?)(?P<repoDetails>[\/:].*$)`)
 )
 
-func setupGitSSH(ctx context.Context, cwd, globalKeyPath, globalKnownHostFile string, app applicationInfo) (string, error) {
+func setupGitSSH(ctx context.Context, cwd, homeDir, globalKeyPath, globalKnownHostFile string, app applicationInfo) (string, error) {
 	knownHostsFragment := `-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no`
 
-	sshDir := filepath.Join(cwd, ".ssh")
+	sshDir := filepath.Join(homeDir, ".ssh")
 	if err := os.Mkdir(sshDir, 0700); err != nil {
 		return "", fmt.Errorf("unable to create ssh config dir err:%s", err)
 	}
@@ -93,11 +93,11 @@ func setupGitSSH(ctx context.Context, cwd, globalKeyPath, globalKnownHostFile st
 
 	switch {
 	case globalKnownHostFile != "" && userKnownHostFile != "":
-		knownHostsFragment = `-o UserKnownHostsFile=` + globalKnownHostFile + ` -o UserKnownHostsFile=` + userKnownHostFile
+		knownHostsFragment = `-o UserKnownHostsFile=` + globalKnownHostFile + ` -o UserKnownHostsFile=` + userKnownHostFile + ` -o StrictHostKeyChecking=yes`
 	case globalKnownHostFile != "":
-		knownHostsFragment = `-o UserKnownHostsFile=` + globalKnownHostFile
+		knownHostsFragment = `-o UserKnownHostsFile=` + globalKnownHostFile + ` -o StrictHostKeyChecking=yes`
 	case userKnownHostFile != "":
-		knownHostsFragment = `-o UserKnownHostsFile=` + userKnownHostFile
+		knownHostsFragment = `-o UserKnownHostsFile=` + userKnownHostFile + ` -o StrictHostKeyChecking=yes`
 	}
 
 	return fmt.Sprintf(`GIT_SSH_COMMAND=ssh -q -F %s %s`, sshConfigFilename, knownHostsFragment), nil

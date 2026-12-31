@@ -48,7 +48,7 @@ func (a gitAuth) validate() error {
 	return nil
 }
 
-func ensureBuild(ctx context.Context, cwd string, auth gitAuth, app applicationInfo) ([]byte, error) {
+func ensureBuild(ctx context.Context, cwd, homeDir string, auth gitAuth, app applicationInfo) ([]byte, error) {
 	// Even when there is no git SSH secret defined, we still override the
 	// Git SSH command (pointing the key to /dev/null) in order to avoid
 	// using SSH keys in default system locations and to surface the error
@@ -68,14 +68,6 @@ func ensureBuild(ctx context.Context, cwd string, auth gitAuth, app applicationI
 	if err != nil {
 		return nil, fmt.Errorf("unable to look for SSH protocol err:%s", err)
 	}
-
-	// Run with a HOME outside the application folder so a .gitconfig committed
-	// in the repo cannot become git's global config.
-	homeDir, err := os.MkdirTemp("", "argocd-voodoobox-home-")
-	if err != nil {
-		return nil, fmt.Errorf("unable to create temp home dir err:%s", err)
-	}
-	defer os.RemoveAll(homeDir)
 
 	// setup env for Kustomize command
 	env := []string{
@@ -113,7 +105,7 @@ func ensureBuild(ctx context.Context, cwd string, auth gitAuth, app applicationI
 	// authenticates over https instead, and a key named in a kustomization
 	// still needs its own host entry.
 	if hasRemoteBase && (globalKeyPath != "" || app.gitSSHSecret.name != "") {
-		sshCmdEnv, err = setupGitSSH(ctx, cwd, globalKeyPath, auth.knownHostsFile, app)
+		sshCmdEnv, err = setupGitSSH(ctx, cwd, homeDir, globalKeyPath, auth.knownHostsFile, app)
 		if err != nil {
 			return nil, err
 		}
@@ -121,10 +113,10 @@ func ensureBuild(ctx context.Context, cwd string, auth gitAuth, app applicationI
 
 	env = append(env, sshCmdEnv)
 
-	// setup Git config if .strongbox_keyring or .strongbox_identity exits
-	if fileExists(filepath.Join(cwd, strongboxKeyringFilename)) || fileExists(filepath.Join(cwd, strongboxIdentityFilename)) {
+	// setup Git config if .strongbox_keyring or .strongbox_identity exists
+	if fileExists(filepath.Join(homeDir, strongboxKeyringFilename)) || fileExists(filepath.Join(homeDir, strongboxIdentityFilename)) {
 		// setup SB home for kustomize run
-		env = append(env, fmt.Sprintf("STRONGBOX_HOME=%s", cwd))
+		env = append(env, fmt.Sprintf("STRONGBOX_HOME=%s", homeDir))
 
 		// setup git config via `strongbox -git-config`
 		if err := setupGitConfigForSB(ctx, cwd, env); err != nil {

@@ -184,13 +184,17 @@ func Test_ensureDecryption(t *testing.T) {
 		},
 	}
 	t.Run("no-encrypted-files-with-secret", func(t *testing.T) {
-		err = ensureDecryption(context.Background(), withRemoteBaseTestDir, bar2)
+		home := t.TempDir()
+		err = ensureDecryption(context.Background(), withRemoteBaseTestDir, home, bar2)
 		if err != nil {
 			t.Fatal(err)
 		}
-		// make sure .strongbox_keyring file exists with correct keyring data
-		if !bytes.Contains(getFileContent(t, withRemoteBaseTestDir+"/.strongbox_keyring"), kr) {
-			t.Error(withRemoteBaseTestDir + "/.strongbox_keyring should contain keyring data")
+		// make sure .strongbox_keyring file exists in the temp home with correct keyring data
+		if !bytes.Contains(getFileContent(t, home+"/"+strongboxKeyringFilename), kr) {
+			t.Error(home + "/" + strongboxKeyringFilename + " should contain keyring data")
+		}
+		if _, err := os.Stat(withRemoteBaseTestDir + "/" + strongboxKeyringFilename); !os.IsNotExist(err) {
+			t.Errorf("keyring must not be written into the repo: %v", err)
 		}
 	})
 
@@ -204,13 +208,20 @@ func Test_ensureDecryption(t *testing.T) {
 		},
 	}
 	t.Run("encrypted-files-with-secret", func(t *testing.T) {
-		err = ensureDecryption(context.Background(), encryptedTestDir1, foo)
+		home := t.TempDir()
+		err = ensureDecryption(context.Background(), encryptedTestDir1, home, foo)
 		if err != nil {
 			t.Fatal(err)
 		}
 
 		if !bytes.Contains(getFileContent(t, encryptedTestDir1+"/secrets/strongbox-keyring"), kr) {
 			t.Error(encryptedTestDir1 + "/secrets/strongbox-keyring should contain keyring data")
+		}
+		if _, err := os.Stat(home + "/" + strongboxKeyringFilename); err != nil {
+			t.Errorf("keyring should exist in temp home: %v", err)
+		}
+		if _, err := os.Stat(encryptedTestDir1 + "/" + strongboxKeyringFilename); !os.IsNotExist(err) {
+			t.Errorf("keyring must not be written into the repo: %v", err)
 		}
 
 		encryptedFiles := []string{
@@ -238,13 +249,20 @@ func Test_ensureDecryption(t *testing.T) {
 		},
 	}
 	t.Run("encrypted-files-with-secret-from-diff-ns", func(t *testing.T) {
-		err = ensureDecryption(context.Background(), encryptedTestDir2, baz)
+		home := t.TempDir()
+		err = ensureDecryption(context.Background(), encryptedTestDir2, home, baz)
 		if err != nil {
 			t.Fatal(err)
 		}
 
 		if !bytes.Contains(getFileContent(t, encryptedTestDir2+"/secrets/strongbox-keyring"), kr) {
 			t.Error(encryptedTestDir2 + "/secrets/strongbox-keyring should contain keyring data")
+		}
+		if _, err := os.Stat(home + "/" + strongboxKeyringFilename); err != nil {
+			t.Errorf("keyring should exist in temp home: %v", err)
+		}
+		if _, err := os.Stat(encryptedTestDir2 + "/" + strongboxKeyringFilename); !os.IsNotExist(err) {
+			t.Errorf("keyring must not be written into the repo: %v", err)
 		}
 
 		encryptedFiles := []string{
